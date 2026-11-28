@@ -36,6 +36,8 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);
+        services.AddOptions<FileCleanupOptions>().BindConfiguration(FileCleanupOptions.SectionName);
+        services.AddHostedService<FileCleanupWorker>();
         services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.SectionName);
 
         services.AddSingleton<ITokenService, JwtTokenService>();

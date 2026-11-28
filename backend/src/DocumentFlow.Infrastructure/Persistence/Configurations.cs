@@ -1,5 +1,6 @@
 using DocumentFlow.Domain.Audit;
 using DocumentFlow.Domain.Documents;
+using DocumentFlow.Domain.Files;
 using DocumentFlow.Domain.Notifications;
 using DocumentFlow.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -117,5 +118,18 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.Property(n => n.Message).HasMaxLength(300);
         builder.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt });
         builder.HasOne<User>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PendingFileDeletionConfiguration : IEntityTypeConfiguration<PendingFileDeletion>
+{
+    public void Configure(EntityTypeBuilder<PendingFileDeletion> builder)
+    {
+        builder.Property(p => p.StorageKey).HasMaxLength(PendingFileDeletion.StorageKeyMaxLength);
+        builder.Property(p => p.LastError).HasMaxLength(PendingFileDeletion.ErrorMaxLength);
+
+        // No FK to documents: the work item must outlive the deleted draft.
+        builder.HasIndex(p => p.NextAttemptAt);
+        builder.HasIndex(p => p.StorageKey);
     }
 }

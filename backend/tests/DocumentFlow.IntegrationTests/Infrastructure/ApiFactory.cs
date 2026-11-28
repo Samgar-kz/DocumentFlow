@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DocumentFlow.Api.Controllers;
+using DocumentFlow.Application.Abstractions;
 using DocumentFlow.Application.Auth;
 using DocumentFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -118,9 +119,27 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminPassword", Password);
         builder.UseSetting("Storage:RootPath", _storageRoot);
         builder.UseSetting("RateLimiting:AuthPermitLimit", "10000");
+
+        // Tests run file cleanup explicitly, so the background retry loop is switched off.
+        builder.UseSetting("FileCleanup:Enabled", "false");
         builder.ConfigureTestServices(services =>
-            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(QueryGate)));
+        {
+            var storage = services.Single(d => d.ServiceType == typeof(IFileStorage));
+            services.Remove(storage);
+            services.AddSingleton<IFileStorage>(provider => new FaultyFileStorage(
+                (IFileStorage)ActivatorUtilities.CreateInstance(provider, storage.ImplementationType!),
+                Faults));
+
+            services.ConfigureDbContext<AppDbContext>(options =>
+                options.AddInterceptors(QueryGate, new DocumentDeletionFailure(Faults)));
+        });
     }
+
+    /// <summary>Root directory of the temporary file store.</summary>
+    public string StorageRoot => _storageRoot;
+
+    /// <summary>Simulated storage and database failures; reset after each test that uses them.</summary>
+    public FaultInjection Faults { get; } = new();
 
     /// <summary>Starting gate used by concurrency tests; inactive unless a test arms it.</summary>
     public QueryGate QueryGate { get; } = new();

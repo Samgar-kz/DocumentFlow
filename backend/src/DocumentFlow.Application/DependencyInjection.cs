@@ -2,6 +2,7 @@ using DocumentFlow.Application.Abstractions;
 using DocumentFlow.Application.Auth;
 using DocumentFlow.Application.Documents;
 using DocumentFlow.Application.Events;
+using DocumentFlow.Application.Files;
 using DocumentFlow.Application.Workspace;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,7 @@ public static class DependencyInjection
 
         services.AddScoped<AuthService>();
         services.AddScoped<DocumentService>();
+        services.AddScoped<FileCleanupService>();
         services.AddScoped<DirectoryService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<DashboardService>();

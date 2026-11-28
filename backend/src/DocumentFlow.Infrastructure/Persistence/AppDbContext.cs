@@ -2,6 +2,7 @@ using DocumentFlow.Application.Abstractions;
 using DocumentFlow.Domain.Audit;
 using DocumentFlow.Domain.Common;
 using DocumentFlow.Domain.Documents;
+using DocumentFlow.Domain.Files;
 using DocumentFlow.Domain.Notifications;
 using DocumentFlow.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IEnumer
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<PendingFileDeletion> PendingFileDeletions => Set<PendingFileDeletion>();
 
     /// <summary>
     /// Dispatches pending domain events before saving, so audit entries and notifications are

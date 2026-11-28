@@ -1,6 +1,7 @@
 using DocumentFlow.Domain.Audit;
 using DocumentFlow.Domain.Common;
 using DocumentFlow.Domain.Documents;
+using DocumentFlow.Domain.Files;
 using DocumentFlow.Domain.Notifications;
 using DocumentFlow.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,8 @@ public interface IAppDbContext
     DbSet<AuditEntry> AuditEntries { get; }
 
     DbSet<Notification> Notifications { get; }
+
+    DbSet<PendingFileDeletion> PendingFileDeletions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

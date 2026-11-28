@@ -4,6 +4,7 @@ using DocumentFlow.Application.Files;
 using DocumentFlow.Domain.Audit;
 using DocumentFlow.Domain.Common;
 using DocumentFlow.Domain.Documents;
+using DocumentFlow.Domain.Files;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public sealed class DocumentService(
     IAppDbContext db,
     ICurrentUser currentUser,
     IFileStorage storage,
+    FileCleanupService fileCleanup,
     TimeProvider clock,
     IValidator<SaveDocumentRequest> saveValidator,
     IValidator<SubmitRequest> submitValidator,
@@ -204,19 +206,25 @@ public sealed class DocumentService(
         return await ToDetailAsync(document, ct);
     }
 
+    /// <summary>
+    /// Deletes a draft. Its files are queued for deletion in the same transaction that removes the
+    /// draft and writes the audit entry, so a storage outage or a restart cannot leave files behind
+    /// without a record of them. Cleanup is attempted straight away; whatever fails is retried by
+    /// the background worker.
+    /// </summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var document = await LoadVisibleAsync(id, ct);
-        document.MarkDeleted(currentUser.Id, clock.GetUtcNow());
-        var keys = document.Versions.Select(v => v.StorageKey).ToList();
+        var now = clock.GetUtcNow();
+        document.MarkDeleted(currentUser.Id, now);
 
+        var queued = document.Versions.Select(v => new PendingFileDeletion(v.StorageKey, document.Id, now)).ToList();
+        db.PendingFileDeletions.AddRange(queued);
         db.Documents.Remove(document);
         await db.SaveChangesAsync(ct);
 
-        foreach (var key in keys)
-        {
-            await storage.DeleteAsync(key, CancellationToken.None);
-        }
+        // The draft is gone at this point; a cleanup failure must not turn the response into an error.
+        await fileCleanup.RunAsync(queued.Select(q => q.Id).ToList(), CancellationToken.None);
     }
 
     public async Task<IReadOnlyList<ActivityDto>> GetActivityAsync(Guid id, CancellationToken ct)
