@@ -259,6 +259,7 @@ public sealed class DocumentService(
     private async Task<Document> LoadVisibleAsync(Guid id, CancellationToken ct)
     {
         var document = await db.Documents
+            .TagWith(DocumentQueryTags.LoadDocument)
             .Include(d => d.Versions)
             .Include(d => d.Steps)
             .Include(d => d.Comments)

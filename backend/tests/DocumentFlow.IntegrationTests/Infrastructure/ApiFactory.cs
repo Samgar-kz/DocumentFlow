@@ -5,8 +5,12 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DocumentFlow.Api.Controllers;
 using DocumentFlow.Application.Auth;
+using DocumentFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -114,7 +118,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminPassword", Password);
         builder.UseSetting("Storage:RootPath", _storageRoot);
         builder.UseSetting("RateLimiting:AuthPermitLimit", "10000");
+        builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(QueryGate)));
     }
+
+    /// <summary>Starting gate used by concurrency tests; inactive unless a test arms it.</summary>
+    public QueryGate QueryGate { get; } = new();
 }
 
 [CollectionDefinition(Name)]
